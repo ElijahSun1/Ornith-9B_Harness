@@ -1,0 +1,24 @@
+[project]
+name = "ornith-harness"
+version = "0.1.0"
+description = "A coding agent harness built for DeepReinforce Ornith-1.0-9B, with grounded research for unfamiliar APIs."
+requires-python = ">=3.10"
+dependencies = [
+    "openai>=1.40",
+    "httpx>=0.27",
+    "selectolax>=0.3.21",
+    "rich>=13.7",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+ornith = "ornith.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["ornith*"]

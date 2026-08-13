@@ -1,0 +1,38 @@
+# Minimal SearXNG config for the Ornith harness.
+#
+# The one line that matters: `json` in search.formats. SearXNG ships with HTML
+# as the only enabled output format, and requesting format=json without it
+# returns 403 Forbidden -- which is the single most common reason the harness's
+# web_search tool appears broken.
+
+use_default_settings: true
+
+general:
+  instance_name: "ornith-search"
+  # No public instance, no need to advertise metrics.
+  enable_metrics: false
+
+server:
+  # CHANGE THIS. Any non-empty random string works; it must not stay default.
+  #   python -c "import secrets; print(secrets.token_hex(32))"
+  secret_key: "CHANGE_ME_run_python_c_import_secrets_print_secrets_token_hex_32"
+  limiter: false
+  image_proxy: false
+
+search:
+  formats:
+    - html
+    - json
+  safe_search: 0
+  autocomplete: ""
+  # Slightly generous: the harness fires several queries per research call.
+  default_lang: "en"
+
+ui:
+  static_use_hash: true
+
+outgoing:
+  request_timeout: 10.0
+  max_request_timeout: 15.0
+  pool_connections: 100
+  pool_maxsize: 20
