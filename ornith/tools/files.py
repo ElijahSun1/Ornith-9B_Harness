@@ -8,15 +8,32 @@ import re
 from pathlib import Path
 
 from ..config import CONFIG
-from . import tool
+from . import POLICY, PolicyViolation, tool
 
 SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", ".mypy_cache", "dist", "build"}
 
 
-def _resolve(path: str) -> Path:
+def _resolve(path: str, *, write: bool = False) -> Path:
+    """Workspace-relative path resolution, with confinement on writes.
+
+    Reads are deliberately unconfined: introspecting an installed package means
+    reading site-packages, which is outside the workspace by definition, and
+    that is the whole point of the grounding tools. Writes are confined, because
+    a model that has misunderstood a relative path should scribble inside the
+    workspace and nowhere else.
+    """
     p = Path(path).expanduser()
     if not p.is_absolute():
         p = Path(CONFIG.workspace) / p
+    p = Path(os.path.normpath(p))
+
+    if write and POLICY.confine_to_workspace:
+        root = Path(os.path.normpath(Path(POLICY.workspace or CONFIG.workspace).expanduser()))
+        if not (p == root or root in p.parents):
+            raise PolicyViolation(
+                f"{p} is outside the workspace ({root}), and this run is confined to it. "
+                "Write inside the workspace, or use a workspace-relative path."
+            )
     return p
 
 
@@ -29,6 +46,7 @@ def _resolve(path: str) -> Path:
         "limit": {"type": "integer", "description": "Maximum number of lines (default 800)."},
     },
     required=["path"],
+    profiles=("core", "offline", "full"),
 )
 def read_file(path: str, offset: int = 1, limit: int = 800) -> str:
     p = _resolve(path)
@@ -61,9 +79,10 @@ def read_file(path: str, offset: int = 1, limit: int = 800) -> str:
     },
     required=["path", "content"],
     mutating=True,
+    profiles=("core", "offline", "full"),
 )
 def write_file(path: str, content: str) -> str:
-    p = _resolve(path)
+    p = _resolve(path, write=True)
     p.parent.mkdir(parents=True, exist_ok=True)
     existed = p.exists()
     p.write_text(content, encoding="utf-8")
@@ -85,9 +104,10 @@ def write_file(path: str, content: str) -> str:
     },
     required=["path", "old_string", "new_string"],
     mutating=True,
+    profiles=("core", "offline", "full"),
 )
 def edit_file(path: str, old_string: str, new_string: str, replace_all: bool = False) -> str:
-    p = _resolve(path)
+    p = _resolve(path, write=True)
     if not p.exists():
         return f"ERROR: no such file: {p}"
     text = p.read_text(encoding="utf-8")
@@ -114,6 +134,7 @@ def edit_file(path: str, old_string: str, new_string: str, replace_all: bool = F
         "root": {"type": "string", "description": "Directory to search from. Defaults to workspace."},
     },
     required=["pattern"],
+    profiles=("core", "offline", "full"),
 )
 def glob_files(pattern: str, root: str | None = None) -> str:
     base = _resolve(root) if root else Path(CONFIG.workspace)
@@ -142,6 +163,7 @@ def glob_files(pattern: str, root: str | None = None) -> str:
         "max_results": {"type": "integer", "description": "Cap on matches (default 100)."},
     },
     required=["pattern"],
+    profiles=("core", "offline", "full"),
 )
 def grep(pattern: str, root: str | None = None, glob: str = "*", max_results: int = 100) -> str:
     try:
