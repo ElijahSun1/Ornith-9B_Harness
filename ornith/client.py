@@ -1,6 +1,6 @@
 """OpenAI-compatible client, specialised for Ornith-1.0-9B.
 
-Ornith-1.0-9B is served behind an OpenAI-compatible endpoint, but three
+Ornith-1.0-9B is served behind an OpenAI-compatible endpoint, but four
 model-specific details break naive clients:
 
 1. Reasoning blocks. Ornith opens an assistant turn with `<think>...</think>`.
@@ -17,6 +17,13 @@ model-specific details break naive clients:
 
 3. top_k is required for the recommended sampling profile but is not in the
    OpenAI schema, so it travels in extra_body.
+
+4. The same sampling settings are wrong for every phase of work. Generating
+   code and extracting a signature out of a doc page are different jobs;
+   `profile=` selects between them (see Config.sampling_kwargs).
+
+Every call is timed, because latency per step is the number that decides
+whether an agent loop is usable, and it is invisible unless you record it.
 """
 
 from __future__ import annotations
@@ -107,6 +114,8 @@ class Turn:
     raw_message: dict[str, Any]
     finish_reason: str
     usage: dict[str, int]
+    latency_s: float = 0.0
+    retries: int = 0
 
     @property
     def wants_tools(self) -> bool:
@@ -129,11 +138,12 @@ class OrnithClient:
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
         *,
+        profile: str = "code",
         temperature: float | None = None,
         max_tokens: int | None = None,
         attempts: int = 3,
     ) -> Turn:
-        kwargs = self.config.sampling_kwargs()
+        kwargs = self.config.sampling_kwargs(profile)
         if temperature is not None:
             kwargs["temperature"] = temperature
         if max_tokens is not None:
@@ -143,6 +153,7 @@ class OrnithClient:
             kwargs["tool_choice"] = "auto"
 
         last_err: Exception | None = None
+        started = time.monotonic()
         for attempt in range(attempts):
             try:
                 resp = self._client.chat.completions.create(
@@ -150,7 +161,10 @@ class OrnithClient:
                     messages=messages,
                     **kwargs,
                 )
-                return self._normalise(resp)
+                turn = self._normalise(resp)
+                turn.latency_s = time.monotonic() - started
+                turn.retries = attempt
+                return turn
             except (APIConnectionError, APIStatusError) as exc:
                 last_err = exc
                 status = getattr(exc, "status_code", None)

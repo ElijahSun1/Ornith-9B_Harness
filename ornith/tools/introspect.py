@@ -135,6 +135,7 @@ def _render(data: dict) -> str:
         },
     },
     required=["module"],
+    profiles=("core", "offline", "full"),
 )
 def inspect_api(module: str, symbol: str = "", max_source_lines: int = 60) -> str:
     return _render(_run_child(module, symbol, max_source_lines))
@@ -156,6 +157,7 @@ def inspect_api(module: str, symbol: str = "", max_source_lines: int = 60) -> st
         "help_flag": {"type": "string", "description": "Defaults to '--help'."},
     },
     required=["command"],
+    profiles=("offline", "full"),
 )
 def cli_help(command: str, help_flag: str = "--help") -> str:
     full = f"{command} {help_flag}"

@@ -221,8 +221,7 @@ def research_api(
     try:
         turn = OrnithClient().complete(
             [{"role": "user", "content": prompt}],
-            temperature=0.3,  # extraction, not creation
-            max_tokens=4096,
+            profile="extract",  # copying facts out of sources, not writing new ones
         )
         brief = turn.content
     except Exception as exc:  # noqa: BLE001
@@ -256,6 +255,7 @@ def research_api(
         "timeout": {"type": "number", "description": "Seconds (default 120)."},
     },
     required=["code"],
+    profiles=("offline", "full"),
 )
 def verify_snippet(code: str, description: str = "", timeout: float = 120.0) -> str:
     with tempfile.NamedTemporaryFile(

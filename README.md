@@ -1,4 +1,4 @@
-# Ornith Harness
+# Ornith 9B Harness
 
 A coding agent harness built for [DeepReinforce Ornith-1.0-9B](https://huggingface.co/deepreinforce-ai/Ornith-1.0-9B) — a 9B dense coding model with a 262K context, served over an OpenAI-compatible endpoint.
 
